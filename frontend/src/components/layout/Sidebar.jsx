@@ -1,34 +1,35 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import {
   NavLink,
   useNavigate,
   useLocation,
 } from "react-router-dom";
 import {
-  Bookmark,
   ChevronLeft,
   ChevronRight,
+  FolderOpen,
   LayoutGrid,
-  PlusCircle,
+  LogOut,
   Settings,
 } from "lucide-react";
 
 import { useAuth } from "../../context/AuthContext";
-import { getSessions } from "../../services/api";
+import { listProjects } from "../../services/api";
 
 const navItems = [
-  { label: "Dashboard", icon: LayoutGrid, to: "/dashboard" },
-  { label: "New Research", icon: PlusCircle, to: "/new" },
-  { label: "Saved", icon: Bookmark, to: "/saved" },
+  { label: "Projects", icon: LayoutGrid, to: "/dashboard" },
   { label: "Settings", icon: Settings, to: "/settings" },
 ];
 
 export default function Sidebar() {
   const [collapsed, setCollapsed] = useState(false);
-  const [sessions, setSessions] = useState([]);
-  const [loadingSessions, setLoadingSessions] = useState(true);
+  const { data: projects = [], isLoading: loadingProjects } = useQuery({
+    queryKey: ["projects"],
+    queryFn: listProjects,
+  });
 
-  const { currentUser } = useAuth();
+  const { currentUser, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -41,21 +42,6 @@ export default function Sidebar() {
     .map((part) => part[0])
     .join("")
     .toUpperCase();
-
-  useEffect(() => {
-    async function loadSessions() {
-      try {
-        const data = await getSessions();
-        setSessions(data);
-      } catch (error) {
-        console.error("Failed to load sessions:", error);
-      } finally {
-        setLoadingSessions(false);
-      }
-    }
-
-    loadSessions();
-  }, []);
 
   return (
     <aside
@@ -89,7 +75,7 @@ export default function Sidebar() {
                 Research Compass AI
               </p>
               <p className="text-xs text-slate-500">
-                AI Research Assistant
+                Literature review co-pilot
               </p>
             </div>
           )}
@@ -97,6 +83,7 @@ export default function Sidebar() {
 
         <button
           onClick={() => setCollapsed((value) => !value)}
+          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
           className="rounded-full border border-slate-200 bg-white p-1.5 text-slate-500 hover:bg-slate-50"
         >
           {collapsed ? (
@@ -138,78 +125,45 @@ export default function Sidebar() {
         ))}
       </nav>
 
-      {/* Sessions */}
+      {/* Projects */}
       <div className="mt-8 flex-1 overflow-y-auto">
         {!collapsed && (
           <h3 className="mb-3 px-2 text-xs font-semibold uppercase tracking-[0.15em] text-slate-500">
-            Recent Sessions
+            Projects
           </h3>
         )}
 
-        {loadingSessions ? (
-          <p className="px-2 text-sm text-slate-500">
-            Loading...
-          </p>
-        ) : sessions.length === 0 ? (
-          <div className="rounded-xl bg-slate-100 p-3 text-sm text-slate-500">
-            No sessions yet.
-          </div>
+        {loadingProjects ? (
+          !collapsed && <p className="px-2 text-sm text-slate-500">Loading...</p>
+        ) : projects.length === 0 ? (
+          !collapsed && (
+            <div className="rounded-xl bg-slate-100 p-3 text-sm text-slate-500">
+              No projects yet.
+            </div>
+          )
         ) : (
-          <div className="space-y-2">
-            {sessions.map((session) => {
-              const isActive =
-                location.pathname === `/chat/${session.id}`;
+          <div className="space-y-1">
+            {projects.map((project) => {
+              const isActive = location.pathname === `/projects/${project.id}`;
 
               return (
                 <button
-                  key={session.id}
-                  onClick={() => navigate(`/chat/${session.id}`)}
-                  className={`w-full rounded-xl px-3 py-2 text-left transition ${
-                    collapsed ? "flex justify-center" : ""
+                  key={project.id}
+                  onClick={() => navigate(`/projects/${project.id}`)}
+                  title={project.title}
+                  className={`flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm transition ${
+                    collapsed ? "justify-center" : ""
                   } ${
                     isActive
                       ? "bg-blue-600 text-white shadow-sm"
-                      : "hover:bg-slate-100"
+                      : "text-slate-700 hover:bg-slate-100"
                   }`}
                 >
-                  {collapsed ? (
-                    <svg
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      className={`h-4 w-4 ${
-                        isActive
-                          ? "text-white"
-                          : "text-slate-500"
-                      }`}
-                    >
-                      <path d="m21 21-4.35-4.35" />
-                      <circle cx="11" cy="11" r="6" />
-                    </svg>
-                  ) : (
-                    <>
-                      <p
-                        className={`truncate text-sm font-medium ${
-                          isActive
-                            ? "text-white"
-                            : "text-slate-800"
-                        }`}
-                      >
-                        {session.title}
-                      </p>
-
-                      <p
-                        className={`text-xs ${
-                          isActive
-                            ? "text-blue-100"
-                            : "text-slate-500"
-                        }`}
-                      >
-                        Session #{session.id}
-                      </p>
-                    </>
-                  )}
+                  <FolderOpen
+                    size={16}
+                    className={`shrink-0 ${isActive ? "text-white" : "text-slate-400"}`}
+                  />
+                  {!collapsed && <span className="truncate font-medium">{project.title}</span>}
                 </button>
               );
             })}
@@ -229,7 +183,7 @@ export default function Sidebar() {
           </div>
 
           {!collapsed && (
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-semibold text-slate-900">
                 {displayName}
               </p>
@@ -237,6 +191,17 @@ export default function Sidebar() {
                 {email}
               </p>
             </div>
+          )}
+
+          {!collapsed && (
+            <button
+              onClick={logout}
+              className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-200 hover:text-slate-700"
+              aria-label="Sign out"
+              title="Sign out"
+            >
+              <LogOut size={16} />
+            </button>
           )}
         </div>
       </div>
