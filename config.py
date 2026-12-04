@@ -47,6 +47,11 @@ GITHUB_TOKEN = os.getenv("GITHUB_TOKEN")
 HF_TOKEN = os.getenv("HF_TOKEN")
 GROQ_API_KEY = os.getenv("GROQ_API_KEY")
 
+# Optional: a free Semantic Scholar API key raises its rate limit.
+SEMANTIC_SCHOLAR_API_KEY = os.getenv("SEMANTIC_SCHOLAR_API_KEY") or None
+# Optional: an email for OpenAlex's "polite pool" (faster, more reliable).
+OPENALEX_MAILTO = os.getenv("OPENALEX_MAILTO") or None
+
 # ========= Search =========
 MAX_PAPERS = 3
 MAX_REPOS = 3
