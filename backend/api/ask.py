@@ -20,8 +20,8 @@ from sqlalchemy.orm import Session
 
 from backend.api.deps import get_owned_project
 from backend.api.library import library
-from backend.api.sessions import chat_limiter
 from backend.core.auth import get_current_user
+from backend.core.limits import llm_limiter
 from backend.core.security import rate_limit
 from backend.dependencies import get_db
 from backend.llm.client import ChatModel, get_chat_model
@@ -45,7 +45,7 @@ SEARCH_PAPERS_FOR_ANSWER = 8
 router = APIRouter(
     prefix="/projects/{project_id}",
     tags=["Ask"],
-    dependencies=[Depends(get_current_user), Depends(rate_limit(chat_limiter, "chat"))],
+    dependencies=[Depends(get_current_user), Depends(rate_limit(llm_limiter, "llm"))],
 )
 
 

@@ -47,7 +47,8 @@ def test_projects_are_private(client):
 
 def test_validation(client):
     assert client.post("/projects", json={"title": ""}, headers=ALICE).status_code == 422
-    assert client.post("/projects", json={"title": "x", "description": "d" * 2001}, headers=ALICE).status_code == 422
+    too_long = {"title": "x", "description": "d" * 2001}
+    assert client.post("/projects", json=too_long, headers=ALICE).status_code == 422
     assert client.get("/projects/0", headers=ALICE).status_code == 422
 
 

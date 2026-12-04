@@ -69,7 +69,8 @@ def test_notes(client):
     project = _project(client)
     row = client.post(_papers_url(project), json=PAPER, headers=ALICE).json()
 
-    updated = client.patch(f"{_papers_url(project)}/{row['id']}", json={"notes": "Key baseline"}, headers=ALICE)
+    url = f"{_papers_url(project)}/{row['id']}"
+    updated = client.patch(url, json={"notes": "Key baseline"}, headers=ALICE)
 
     assert updated.json()["notes"] == "Key baseline"
 

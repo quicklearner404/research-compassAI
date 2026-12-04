@@ -1,13 +1,11 @@
 from fastapi import APIRouter, Depends, Query
 
 from backend.core.auth import get_current_user
-from backend.core.security import RateLimiter, rate_limit
+from backend.core.limits import search_limiter
+from backend.core.security import rate_limit
 from backend.research.search import PaperSearch
 from backend.research.service import get_paper_search
 from backend.schemas.paper import PaperOut, SearchResponse
-from config import SEARCH_RATE_LIMIT_PER_MINUTE
-
-search_limiter = RateLimiter(limit=SEARCH_RATE_LIMIT_PER_MINUTE, window=60)
 
 router = APIRouter(
     prefix="/search",

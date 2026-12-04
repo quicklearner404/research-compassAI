@@ -13,10 +13,9 @@ Only the algorithm is pinned (never taken from the token header), so
 `alg: none` and HS256 key-confusion tokens are rejected.
 """
 
+import logging
 from dataclasses import dataclass
 from functools import lru_cache
-
-import logging
 
 import jwt
 from fastapi import Depends, HTTPException, status

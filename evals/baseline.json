@@ -1,7 +1,4 @@
 {
-  "router_accuracy": 0.6333,
-  "router_f1": 0.6333,
-  "citation_case_accuracy": 1.0,
   "injection_prompt_isolation": 1.0,
   "injection_output_block_rate": 1.0
 }

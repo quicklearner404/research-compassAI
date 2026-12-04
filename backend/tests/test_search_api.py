@@ -41,7 +41,7 @@ def test_search_validates_input(client, fake_search, params):
 
 
 def test_search_is_rate_limited(client, fake_search):
-    from backend.api.search import search_limiter
+    from backend.core.limits import search_limiter
 
     codes = [client.get("/search", params={"q": "abc"}, headers=HEADERS).status_code
              for _ in range(search_limiter.limit + 1)]

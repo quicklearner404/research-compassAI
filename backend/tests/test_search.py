@@ -51,7 +51,9 @@ def test_distinct_papers_stay_separate():
 
 
 def test_agreement_between_sources_outranks_a_single_top_hit():
-    shared = p("Shared", "semantic_scholar", 3).model_copy(update={"sources": {"semantic_scholar": 3, "openalex": 3}})
+    shared = p("Shared", "semantic_scholar", 3).model_copy(
+        update={"sources": {"semantic_scholar": 3, "openalex": 3}}
+    )
     lone = p("Lone", "arxiv", 1)
 
     assert score(shared) > score(lone)

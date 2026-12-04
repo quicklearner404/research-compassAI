@@ -8,7 +8,6 @@ from backend.api.library import export_router
 from backend.api.library import router as library_router
 from backend.api.projects import router as project_router
 from backend.api.search import router as search_router
-from backend.api.sessions import router as session_router
 from backend.core.security import BodySizeLimitMiddleware, SecurityHeadersMiddleware
 from backend.database import run_migrations
 from backend.research.service import close_paper_search
@@ -51,7 +50,6 @@ app.add_middleware(
     max_age=600,
 )
 
-app.include_router(session_router)
 app.include_router(search_router)
 app.include_router(project_router)
 app.include_router(library_router)

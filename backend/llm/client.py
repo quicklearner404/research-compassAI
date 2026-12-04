@@ -25,11 +25,17 @@ class ProviderSettings:
 def provider_settings(provider: str | None = None) -> ProviderSettings:
     provider = (provider or config.LLM_PROVIDER).lower()
     if provider == "groq":
-        return ProviderSettings("https://api.groq.com/openai/v1", config.GROQ_API_KEY or "", config.GROQ_MODEL)
+        return ProviderSettings(
+            "https://api.groq.com/openai/v1", config.GROQ_API_KEY or "", config.GROQ_MODEL
+        )
     if provider == "huggingface":
-        return ProviderSettings("https://router.huggingface.co/v1", config.HF_TOKEN or "", config.MODEL_ID)
+        return ProviderSettings(
+            "https://router.huggingface.co/v1", config.HF_TOKEN or "", config.MODEL_ID
+        )
     if provider == "ollama":
-        return ProviderSettings(config.OLLAMA_BASE_URL.rstrip("/") + "/v1", "ollama", config.OLLAMA_MODEL)
+        return ProviderSettings(
+            config.OLLAMA_BASE_URL.rstrip("/") + "/v1", "ollama", config.OLLAMA_MODEL
+        )
     raise ValueError(f"Unknown LLM provider: {provider}")
 
 

@@ -25,7 +25,8 @@ def parse_sse(text: str) -> list[tuple[str, object]]:
 def wired(client):
     from backend.app import app
 
-    state = {"model": MockChat("Dense retrieval helps [P1] but not always [P4]. See https://evil.example now")}
+    answer = "Dense retrieval helps [P1] but not always [P4]. See https://evil.example now"
+    state = {"model": MockChat(answer)}
     source = FakeSource("arxiv", [
         Paper.build(title="Dense Passage Retrieval", arxiv_id="2004.04906", sources={"arxiv": 1},
                     url="https://arxiv.org/abs/2004.04906", abstract="Dense retrieval for QA."),

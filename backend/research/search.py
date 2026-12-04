@@ -160,7 +160,7 @@ class PaperSearch:
 
         found: list[Paper] = []
         failed: list[str] = []
-        for source, outcome in zip(self.sources, outcomes):
+        for source, outcome in zip(self.sources, outcomes, strict=True):
             if isinstance(outcome, BaseException):
                 if not isinstance(outcome, Exception):
                     raise outcome  # never swallow cancellation

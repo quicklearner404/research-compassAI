@@ -1,7 +1,7 @@
 [project]
 name = "research-compass-ai"
-version = "0.1.0"
-description = "Agentic research assistant: arXiv, GitHub and web search tools orchestrated by an LLM agent."
+version = "2.0.0"
+description = "Literature review co-pilot: multi-source paper search, project libraries and injection-resistant grounded answers."
 requires-python = ">=3.11"
 license = { text = "MIT" }
 
@@ -9,6 +9,23 @@ license = { text = "MIT" }
 testpaths = ["backend/tests"]
 pythonpath = ["."]
 addopts = "-ra"
-markers = [
-    "live: hits real external APIs (arXiv, GitHub, DuckDuckGo); run with RUN_LIVE_TESTS=1",
-]
+
+[tool.ruff]
+line-length = 110
+target-version = "py311"
+extend-exclude = ["frontend"]
+
+[tool.ruff.lint]
+# pycodestyle, pyflakes, isort, bugbear, bandit security checks, pyupgrade
+select = ["E", "F", "I", "B", "S", "UP"]
+
+[tool.ruff.lint.per-file-ignores]
+"backend/tests/**" = ["S101", "S105", "S106"]
+"evals/**" = ["S101"]
+"backend/migrations/**" = ["I001"]
+# The system prompt is prose; wrapping it would change what the model reads.
+"backend/research/grounding.py" = ["E501"]
+
+[tool.ruff.lint.flake8-bugbear]
+# FastAPI's dependency-injection idiom, not a mutable default.
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Query", "fastapi.Path"]

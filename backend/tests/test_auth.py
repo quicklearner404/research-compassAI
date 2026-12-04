@@ -5,8 +5,7 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 
 import config
 from backend.core.auth import AuthError, FirebaseTokenVerifier
-from backend.tests.auth_helpers import auth_headers, make_token
-
+from backend.tests.auth_helpers import make_token
 
 # --------------------------------------------------------------------------- #
 # Token verification
@@ -71,17 +70,22 @@ def test_verifier_requires_a_project_id():
 # --------------------------------------------------------------------------- #
 
 PROTECTED = [
-    ("get", "/sessions/"),
-    ("post", "/sessions/"),
-    ("get", "/sessions/1"),
-    ("get", "/sessions/1/messages"),
-    ("post", "/sessions/1/chat"),
+    ("get", "/projects"),
+    ("post", "/projects"),
+    ("get", "/projects/1"),
+    ("patch", "/projects/1"),
+    ("delete", "/projects/1"),
+    ("get", "/projects/1/papers"),
+    ("post", "/projects/1/papers"),
+    ("get", "/projects/1/export/bibtex"),
+    ("post", "/projects/1/ask"),
+    ("get", "/search?q=transformers"),
 ]
 
 
 @pytest.mark.parametrize("method,path", PROTECTED)
 def test_routes_require_a_token(client, method, path):
-    body = {"title": "x", "query": "x"} if method == "post" else None
+    body = {"title": "x", "question": "xyz"} if method in {"post", "patch"} else None
     response = client.request(method.upper(), path, json=body)
 
     assert response.status_code == 401
@@ -89,23 +93,9 @@ def test_routes_require_a_token(client, method, path):
 
 
 def test_invalid_token_is_rejected(client):
-    response = client.get("/sessions/", headers={"Authorization": "Bearer not-a-jwt"})
+    response = client.get("/projects", headers={"Authorization": "Bearer not-a-jwt"})
 
     assert response.status_code == 401
-
-
-def test_users_cannot_see_each_others_sessions(client):
-    alice = auth_headers("alice-iso")
-    bob = auth_headers("bob-iso")
-    session = client.post("/sessions/", json={"title": "secret thesis"}, headers=alice).json()
-
-    assert client.get(f"/sessions/{session['id']}", headers=bob).status_code == 404
-    assert client.get(f"/sessions/{session['id']}/messages", headers=bob).status_code == 404
-    assert (
-        client.post(f"/sessions/{session['id']}/chat", json={"query": "hi"}, headers=bob).status_code
-        == 404
-    )
-    assert session["id"] not in [s["id"] for s in client.get("/sessions/", headers=bob).json()]
 
 
 def test_dev_mode_needs_no_token(client, monkeypatch):
@@ -115,4 +105,4 @@ def test_dev_mode_needs_no_token(client, monkeypatch):
 
     app.dependency_overrides.pop(get_token_verifier, None)
 
-    assert client.get("/sessions/").status_code == 200
+    assert client.get("/projects").status_code == 200

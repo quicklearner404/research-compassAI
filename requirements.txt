@@ -1,22 +1,20 @@
-# Runtime dependencies for the FastAPI backend and research agent.
+# Runtime dependencies for the FastAPI backend.
 # Exact transitive versions are pinned in requirements.lock.
 
 # API + persistence
 fastapi==0.139.2
 uvicorn==0.51.0
 SQLAlchemy==2.0.51
+alembic==1.20.1
 pydantic==2.13.4
 python-dotenv==1.2.2
-alembic==1.20.1
 
-# Agent + LLM providers
-smolagents==1.26.0
-litellm==1.95.0
-openai==2.46.0
-huggingface_hub==1.23.0
+# Auth: Firebase ID token verification
+PyJWT[crypto]==2.15.1
 
-# Research tools
-arxiv==4.0.0
+# Literature search
+httpx==0.28.1
 defusedxml==0.7.1
-PyGithub==2.9.1
-duckduckgo_search==8.1.1
+
+# LLM providers (any OpenAI-compatible endpoint)
+openai==2.46.0

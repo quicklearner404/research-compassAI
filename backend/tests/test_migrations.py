@@ -16,20 +16,27 @@ def test_migrations_create_schema_on_empty_database(monkeypatch, tmp_path):
     database.run_migrations()
 
     tables = set(inspect(engine).get_table_names())
-    assert {"sessions", "messages", "alembic_version"} <= tables
+    assert {"projects", "library_papers", "alembic_version"} <= tables
 
 
-def test_legacy_database_is_stamped_and_keeps_its_data(monkeypatch, tmp_path):
+def test_pre_migration_database_is_upgraded(monkeypatch, tmp_path):
     engine = _use_database(monkeypatch, tmp_path)
     with engine.begin() as conn:
-        conn.execute(text("CREATE TABLE sessions (id INTEGER PRIMARY KEY, title VARCHAR NOT NULL, created_at DATETIME, updated_at DATETIME)"))
-        conn.execute(text("CREATE TABLE messages (id INTEGER PRIMARY KEY, session_id INTEGER NOT NULL, role VARCHAR NOT NULL, content VARCHAR NOT NULL, created_at DATETIME)"))
+        conn.execute(text(
+            "CREATE TABLE sessions (id INTEGER PRIMARY KEY, title VARCHAR NOT NULL, "
+            "created_at DATETIME, updated_at DATETIME)"
+        ))
+        conn.execute(text(
+            "CREATE TABLE messages (id INTEGER PRIMARY KEY, session_id INTEGER NOT NULL, "
+            "role VARCHAR NOT NULL, content VARCHAR NOT NULL, created_at DATETIME)"
+        ))
         conn.execute(text("INSERT INTO sessions (title) VALUES ('old work')"))
 
     database.run_migrations()
 
-    with engine.connect() as conn:
-        assert conn.execute(text("SELECT title FROM sessions")).scalar() == "old work"
+    tables = set(inspect(engine).get_table_names())
+    assert {"projects", "library_papers"} <= tables
+    assert not {"sessions", "messages"} & tables  # v1 chat tables retired in 0005
 
 
 def test_migrations_are_idempotent(monkeypatch, tmp_path):
