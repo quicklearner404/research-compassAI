@@ -143,16 +143,3 @@ export async function askProject(projectId, { question, scope }, handlers, signa
   parser.feed(decoder.decode());
   parser.flush();
 }
-
-// ---------------------------------------------------------------- legacy sessions
-
-const sessionPath = (sessionId) => encodeURIComponent(String(sessionId));
-
-export const createSession = (title) =>
-  request("/sessions/", { method: "POST", body: { title } }, "Failed to create session");
-export const getSession = (sessionId) => request(`/sessions/${sessionPath(sessionId)}`, {}, "Failed to load session");
-export const getMessages = (sessionId) =>
-  request(`/sessions/${sessionPath(sessionId)}/messages`, {}, "Failed to load messages");
-export const chat = (sessionId, query) =>
-  request(`/sessions/${sessionPath(sessionId)}/chat`, { method: "POST", body: { query } }, "Chat request failed");
-export const getSessions = () => request("/sessions/", {}, "Failed to load sessions");
