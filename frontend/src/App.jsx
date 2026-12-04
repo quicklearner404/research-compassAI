@@ -38,10 +38,22 @@ function App() {
           }
         />
         <Route
-    path="/chat/:sessionId"
-    element={<Chat />}
-/>
-<Route path="/new" element={<NewResearch />} />
+          path="/chat/:sessionId"
+          element={
+            <ProtectedRoute>
+              <Chat />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/new"
+          element={
+            <ProtectedRoute>
+              <NewResearch />
+            </ProtectedRoute>
+          }
+        />
       </Routes>
     </BrowserRouter>
   );
