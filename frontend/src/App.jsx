@@ -7,6 +7,7 @@ import Chat from "./pages/Chat";
 import ProtectedRoute from "./components/auth/ProtectedRoute";
 import PublicRoute from "./components/auth/PublicRoute";
 import NewResearch from "./pages/NewResearch";
+import ProjectWorkspace from "./pages/ProjectWorkspace";
 function App() {
   return (
     <BrowserRouter>
@@ -37,6 +38,15 @@ function App() {
             </ProtectedRoute>
           }
         />
+        <Route
+          path="/projects/:projectId"
+          element={
+            <ProtectedRoute>
+              <ProjectWorkspace />
+            </ProtectedRoute>
+          }
+        />
+
         <Route
           path="/chat/:sessionId"
           element={
