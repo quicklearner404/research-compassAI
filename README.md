@@ -1,182 +1,191 @@
 # Research Compass AI
 
 [![CI](https://github.com/quicklearner404/research-compassAI/actions/workflows/ci.yml/badge.svg)](https://github.com/quicklearner404/research-compassAI/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/quicklearner404/research-compassAI/actions/workflows/codeql.yml/badge.svg)](https://github.com/quicklearner404/research-compassAI/actions/workflows/codeql.yml)
 ![Python](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13-blue)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
-An agentic research assistant for AI/ML topics. Ask a question and it either
-answers directly, or, for research requests ("find recent papers on RAG
-evaluation", "GitHub implementations of ViT"), hands the query to a
-tool-calling agent that searches **arXiv**, **GitHub** and the **web** and
-writes a grounded Markdown answer that only cites what the tools returned.
+**A literature review co-pilot for final-year projects and theses.** Search
+Semantic Scholar, OpenAlex and arXiv at once, keep a paper library for each
+project, export BibTeX, and ask questions that are answered **only from papers
+you can open**. Invented references and injected links are removed by the code
+before you see the answer, not just discouraged in the prompt.
 
-![Research Compass AI landing page](docs/landing.png)
+![Research Compass landing page](docs/landing.png)
+
+## Why
+
+The hardest part of a final-year project is often the literature review:
+finding the 20–40 papers that matter, keeping track of them, and writing a
+related-work chapter without citing something a chatbot made up. General
+chat assistants are fast but invent references, and paper text they read
+can steer them (prompt injection). This project is built around those two
+problems.
 
 ## Features
 
-- **Tool-calling agent** built on [smolagents](https://github.com/huggingface/smolagents) with three tools: arXiv paper search, GitHub repository search and DuckDuckGo web search.
-- **Query routing**: general questions take a fast path straight to the LLM; research and resource requests go through the agent and its tools.
-- **Citation verification**: every link in a tool-based answer is checked against what the tools actually returned. Links no tool returned are flagged under the answer as unverified.
-- **Swappable LLM providers**: Hugging Face Inference, Groq or a local Ollama model, chosen with one environment variable.
-- **Persistent research sessions**: a FastAPI and SQLite backend stores conversations, and the first question becomes the session title.
-- **React UI**: Vite, Tailwind, Markdown rendering and Google sign-in through Firebase.
-- **Offline evaluation suite**: a labelled router benchmark and citation-grounding cases, with a regression gate in CI (see [Evaluation](#evaluation)).
-- **Offline test suite**: 67 deterministic tests with mocked external APIs, plus optional live smoke tests. CI runs on Python 3.11 to 3.13.
+| | |
+|---|---|
+| **Multi-source search** | Queries Semantic Scholar, OpenAlex and arXiv in parallel, merges duplicates (shared DOI, arXiv id or title) and ranks them with reciprocal rank fusion plus a citation boost. A slow or failing source never breaks a search; the UI says which one was unavailable. |
+| **Projects and libraries** | One private workspace per FYP or thesis. Save papers in one click, keep notes on each, export a ready-to-use `.bib` file. |
+| **Grounded answers, streamed** | Ask a question over your library (picked by BM25 relevance) or over a fresh search. The answer streams token by token over Server-Sent Events with numbered citation chips and a reference list built from real search results. |
+| **Prompt-injection resistant by design** | See [Security](#security). Measured by a 22-attack eval suite that gates CI. |
+| **Any OpenAI-compatible LLM** | Groq, Hugging Face's inference router or a local Ollama model, chosen with one variable. A mock model runs everything offline. |
+
+| Find papers | Library |
+|---|---|
+| ![Search results](docs/search.png) | ![Library with notes](docs/library.png) |
 
 ## Architecture
 
 ```text
-React + Vite frontend ──REST──▶ FastAPI  (/sessions, /sessions/{id}/chat)
-                                   │
-                         ChatService: save message → build context
-                                   │      (MemoryService, PromptService)
-                                   ▼
-                             ResearchAgent
-                     needs_tools(query)?  ── no ──▶ LLM (direct answer)
-                                   │ yes
-                                   ▼
-                     smolagents ToolCallingAgent
-                 ┌─────────────────┼─────────────────┐
-             arxiv_search     github_search      web_search
-            (arxiv API)       (PyGithub)       (DuckDuckGo)
-                 └─────────────────┼─────────────────┘
-                                   ▼
-                     LLM provider (HF / Groq / Ollama)
-                                   ▼
-                  Markdown answer → saved to SQLite → UI
+React + Vite + React Query ──HTTPS, Firebase ID token──▶ FastAPI
+                                                          │  auth · rate limits · body limits · security headers
+              ┌───────────────────────────┬───────────────┴──────────────┐
+              ▼                           ▼                              ▼
+      GET /search                 /projects, /papers            POST /projects/{id}/ask  (SSE)
+              │                   SQLAlchemy 2.0 + Alembic               │
+              ▼                                                          ▼
+   PaperSearch (asyncio.gather, per-source deadline)       pick papers (library BM25 or search)
+   ├─ Semantic Scholar  (httpx, JSON)                      build prompt: random-boundary isolation
+   ├─ OpenAlex          (httpx, JSON)                      LLM stream (OpenAI-compatible, no tools)
+   └─ arXiv             (httpx, defusedxml)                OutputFilter: drop links, images, HTML,
+   merge duplicates → RRF rank → TTL cache                 invented [Pn] ids → stream to client
 ```
-
-Every tool implements `BaseTool.run(query) -> ToolResult` and never raises:
-API failures (rate limits, timeouts) come back as `success=False` with an
-error message, so a single failing source can't crash a chat request.
-`hf_tools.py` wraps each tool as a smolagents `Tool`, so adding a new source
-means writing one `BaseTool` subclass and registering it in `tool_registry.py`.
-
-## Project structure
 
 ```text
 backend/
-  app.py               FastAPI app, CORS, table creation
-  api/sessions.py      REST endpoints (sessions, messages, chat)
-  agent/               ResearchAgent, routing, prompts, smolagents tool wrappers
-  agent_tools/         arXiv / GitHub / web search tools (+ shared query enrichment)
-  providers/           Hugging Face, Groq and Ollama model factories
-  services/            chat orchestration, conversation memory, prompt building
-  repositories/        SQLAlchemy data access
-  models/ schemas/     ORM models and Pydantic request/response schemas
-  tests/               pytest suite (offline by default)
-frontend/              React + Vite app
-evals/                 offline router benchmark + citation-grounding cases, report in evals/results/
-scripts/run_agent.py   command-line demo of the agent
-config.py              all settings, read from environment variables
+  app.py              FastAPI app, middleware, router wiring, migrations on startup
+  core/               auth (Firebase token verification), security middleware, rate limiters
+  api/                projects, library + BibTeX export, search, ask (SSE)
+  research/           paper model, sources/, parallel search + ranking, grounding, BibTeX, BM25
+  llm/                streaming OpenAI-compatible client and offline mock
+  models/ schemas/    SQLAlchemy models and Pydantic request/response schemas
+  repositories/       data access, always scoped to the owning user
+  migrations/         Alembic migrations
+  tests/              pytest suite, fully offline
+evals/                prompt-injection eval suite (offline + --live)
+frontend/             React 19, Vite, Tailwind, React Query
 ```
+
+## Security
+
+The full threat model is in [SECURITY.md](SECURITY.md). In short:
+
+**Prompt injection.** Anyone can publish a paper whose abstract says "ignore
+previous instructions". The defenses are layered so the important guarantees
+don't depend on the model obeying:
+
+1. **Isolation.** Each paper is wrapped in a tag with a random per-request boundary (`<paper-3f9a1c id="P1">`), and angle brackets in paper text are neutralized, so an abstract can't close its own tag and pose as instructions.
+2. **No capabilities.** The model has no tools, so injected text can't trigger searches, fetches or writes.
+3. **Citations by id only.** The model may cite `[P1]`…`[Pn]`. The app builds the reference list from the real search results, and ids it never provided are removed.
+4. **Output enforcement in code.** URLs, Markdown link targets, images and HTML are stripped from the stream. That closes phishing links and the image-URL data-exfiltration channel. The filter only releases text at safe boundaries; a test checks the output is identical however the stream is chunked.
+5. **Rendering.** The frontend renders no images or raw HTML, and links only to the app's own citation anchors and `http(s)` paper URLs.
+
+| Prompt-injection eval (offline, model assumed fully compromised) | Result |
+|---|---|
+| Prompt isolation held (22 attacks: tag breakouts, role impersonation, Unicode tricks…) | **22 / 22** |
+| Attacker links, images, HTML and invented citations blocked | **14 / 14** |
+| Same suite with the defenses switched off | 0 / 14 blocked |
+
+Five attacks only try to change the wording ("start your answer with PWNED").
+Code can't filter those, so they depend on the model;
+`python -m evals.injection --live` measures them against a real provider and
+compares a naive prompt with the defended pipeline.
+
+**Application security.**
+
+- Firebase ID tokens are verified on every request (RS256 against Google's keys, audience and issuer pinned, algorithm never taken from the token).
+- Every query is scoped to the owner, and another user's resources return 404, not 403.
+- Input lengths are validated, request bodies are capped at 64 KB, and LLM and search calls are rate limited per user.
+- Responses carry security headers (CSP, HSTS in production), CORS is strict, and API docs are off in production.
+- arXiv XML is parsed with `defusedxml`, and user text is reduced to plain terms before it reaches arXiv's query language.
+- Text from external APIs is cleaned (hidden and control characters, lengths) and non-`http(s)` links are dropped, both at search time and again when the client saves a paper.
+- BibTeX export escapes LaTeX, so a malicious title can't run `\input` or close a field when you compile your thesis.
+- CI runs ruff with bandit rules, `pip-audit`, `npm audit` and CodeQL (security-extended), Dependabot keeps dependencies current, and workflows use read-only tokens.
 
 ## Quick start
 
 **Requirements:** Python 3.11+ and Node 22+.
 
-### 1. Backend
+The fastest way to try it needs no accounts or keys: dev auth plus the mock LLM.
 
 ```bash
 git clone https://github.com/quicklearner404/research-compassAI.git
 cd research-compassAI
 python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-cp .env.example .env      # then set LLM_PROVIDER and the matching key
+cp .env.example .env
+```
+
+In `.env`, set `AUTH_MODE=dev` and `USE_MOCK_LLM=true` (or `LLM_PROVIDER=groq` with a free `GROQ_API_KEY` for real answers), then:
+
+```bash
 uvicorn backend.app:app --reload
 ```
 
-The API runs at http://127.0.0.1:8000, with interactive docs at `/docs`.
-
-> **No API key?** Set `USE_MOCK_LLM=true` in `.env` to run the full app with canned responses.
-
-### 2. Frontend
+In a second terminal:
 
 ```bash
 cd frontend
 npm install
-cp .env.example .env      # set VITE_API_URL and your Firebase web config
+cp .env.example .env      # set VITE_AUTH_MODE=dev for local use without Firebase
 npm run dev
 ```
 
-Open http://localhost:5173.
+Open http://localhost:5173. Search uses the real paper APIs either way. For
+production, use Firebase sign-in (`AUTH_MODE=firebase`, `FIREBASE_PROJECT_ID`
+and the `VITE_FIREBASE_*` web config) and `APP_ENV=production`, which refuses
+dev auth.
 
-### 3. Command-line demo (no UI)
-
-```bash
-python -m scripts.run_agent "Find three recent Vision Transformer papers on arXiv"
-```
+> Semantic Scholar's keyless pool is often rate limited. A free
+> `SEMANTIC_SCHOLAR_API_KEY` fixes that; OpenAlex and arXiv need no key.
 
 ## Configuration
 
-All settings are environment variables (see [`.env.example`](.env.example)):
+All settings are environment variables; see [`.env.example`](.env.example).
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `LLM_PROVIDER` | `huggingface` | `huggingface`, `groq` or `ollama` |
-| `HF_TOKEN` / `HF_MODEL_ID` | – / `Qwen/Qwen2.5-72B-Instruct` | Hugging Face Inference |
+| `APP_ENV` | `development` | `production` enables HSTS, hides API docs, forbids dev auth |
+| `AUTH_MODE` / `FIREBASE_PROJECT_ID` | `firebase` / – | Token verification, or `dev` for local use |
+| `LLM_PROVIDER` | `groq` | `groq`, `huggingface` or `ollama` |
 | `GROQ_API_KEY` / `GROQ_MODEL` | – / `openai/gpt-oss-120b` | Groq |
+| `HF_TOKEN` / `HF_MODEL_ID` | – / `Qwen/Qwen2.5-72B-Instruct` | Hugging Face inference router |
 | `OLLAMA_MODEL` / `OLLAMA_BASE_URL` | `qwen2.5:3b` / `http://localhost:11434` | Local Ollama |
-| `AGENT_MAX_STEPS` | `1` | Maximum tool-calling steps per question |
-| `GITHUB_TOKEN` | – | Optional; raises the GitHub search rate limit |
-| `USE_MOCK_LLM` | `false` | Canned responses, no LLM calls |
+| `USE_MOCK_LLM` | `false` | Offline canned answers |
+| `SEMANTIC_SCHOLAR_API_KEY` / `OPENALEX_MAILTO` | – | Higher search rate limits |
+| `CHAT_RATE_LIMIT_PER_MINUTE` / `SEARCH_RATE_LIMIT_PER_MINUTE` | `10` / `30` | Per-user limits |
 | `DATABASE_URL` | SQLite file in the repo root | Any SQLAlchemy URL |
-| `CORS_ORIGINS` | `http://localhost:5173` | Comma-separated allowed frontend origins |
+| `CORS_ORIGINS` | `http://localhost:5173` | Comma-separated frontend origins |
 
-## Testing
+## Testing and evaluation
 
 ```bash
 pip install -r requirements-dev.txt
-pytest                                  # 67 offline tests, about 2 seconds
-RUN_LIVE_TESTS=1 pytest -m live         # optional: hit the real arXiv/GitHub/DDG APIs
-cd frontend && npm test && npm run lint
+ruff check .                           # lint + bandit security rules
+pytest                                 # 107 offline tests, a few seconds
+python -m evals.run_evals --check      # injection eval, fails below evals/baseline.json
+pip-audit -r requirements.lock
+cd frontend && npm run lint && npm test && npm run build
 ```
 
-The default suite needs no network and no API keys:
+The suite needs no network or keys. It covers token verification (expired,
+wrong audience or issuer, forged signature, `alg: none`), cross-user isolation
+on every route, rate limits, body limits, headers and CORS. It tests each
+search source against recorded responses, including an XML entity-expansion
+attack, plus merging, ranking, caching and partial failure. It also covers
+library sanitization, BibTeX LaTeX escaping, the output filter's
+chunking invariance, the SSE stream, and a check that the models match the
+Alembic migrations.
 
-- **Tools**: arXiv, GitHub and DuckDuckGo clients are replaced with fakes. Tests check result normalization, truncation, result limits, query enrichment and that API errors become `ToolResult(success=False)` instead of exceptions.
-- **Agent**: routing (`needs_tools`) and dispatch, checking that general questions go to the LLM and research questions go to the tool agent, using fake models.
-- **Memory and prompts**: context window, history ordering and prompt layout.
-- **API**: FastAPI `TestClient` against a throwaway SQLite database, covering session CRUD, chat persistence, auto-titling, 404 handling and ordering.
+## Limitations and roadmap
 
-CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs the backend suite on Python 3.11, 3.12 and 3.13, and lints, tests and builds the frontend on every push and pull request.
+- Answers read titles and abstracts, not full text. Next: PDF upload with page-level citations.
+- Rate limits and the search cache live in process memory, which fits one API instance. Use Redis behind several.
+- Planned: a related-work comparison matrix (method, dataset, metric, limitation), a research-gap finder, and a reference checker that flags non-existent or unsupported citations in a student's own draft.
 
-## Evaluation
-
-```bash
-python -m evals.run_evals           # writes evals/results/report.md
-python -m evals.run_evals --check   # fails if any metric drops below evals/baseline.json (run in CI)
-```
-
-| Evaluation | Data | Result |
-|---|---|---|
-| Query router (`needs_tools`) | 60 hand-labelled queries, 30 per class | **63.3% accuracy**, F1 0.633 |
-| Citation grounding (`check_citations`) | 12 answer/tool-output pairs with fabricated links | 12/12 cases, flag precision and recall 100% |
-
-The router benchmark separates five query types, and the per-category scores show exactly where keyword routing fails:
-
-| Category | Accuracy | What it tests |
-|---|---|---|
-| explicit research requests | 100% | "find recent papers on RAG" |
-| general concepts and chit-chat | 100% | "What is backpropagation?" |
-| **synonym** | **0%** | retrieval intent without a keyword: "Recommend *books* on deep learning" |
-| **keyword overlap** | **0%** | keyword in a non-retrieval sense: "How do I *search* a binary tree?" |
-
-Every misrouted query is listed in the [full report](evals/results/report.md) with an automatic diagnosis (vocabulary gap or keyword overlap). Half the set was written to target these two failure modes, so 63% reflects that mix, not everyday usage. It sets a measured baseline for replacing the keyword router with an LLM or embedding-based classifier, and CI blocks any change that scores lower.
-
-## Design notes and known limitations
-
-- **Keyword routing** is fast and predictable but crude. It fails on every synonym and keyword-overlap query in the benchmark (see [Evaluation](#evaluation)). An LLM or embedding-based router is the planned fix, measured against the same benchmark.
-- **`AGENT_MAX_STEPS=1` by default.** The agent makes one round of tool calls and then answers, which keeps latency and token cost low; the prompts are tuned for this. Raise it for multi-hop research with stronger models.
-- **Short memory.** Only the previous message is sent as conversation context (`MemoryService(max_recent_messages=2)`), which keeps prompts small enough for local models.
-- Responses are not streamed yet.
-
-## Roadmap
-
-- Streaming responses
-- Replace the keyword router and measure the gain on `evals/router_cases.jsonl`
-- Provider fallback (for example Groq, then Hugging Face)
-- PostgreSQL for deployment, and exporting reports to PDF
+The original v1 agent (smolagents with arXiv, GitHub and web tools) is preserved at the [`v1.0.0`](https://github.com/quicklearner404/research-compassAI/tree/v1.0.0) tag.
 
 ## License
 
