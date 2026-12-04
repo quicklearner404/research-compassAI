@@ -37,3 +37,20 @@ def test_migrations_are_idempotent(monkeypatch, tmp_path):
 
     database.run_migrations()
     database.run_migrations()
+
+
+def test_models_match_migrations(monkeypatch, tmp_path):
+    """Fails when a model changes without a matching migration."""
+    from alembic.autogenerate import compare_metadata
+    from alembic.migration import MigrationContext
+
+    import backend.models  # noqa: F401
+    from backend.database import Base
+
+    engine = _use_database(monkeypatch, tmp_path)
+    database.run_migrations()
+
+    with engine.connect() as conn:
+        diff = compare_metadata(MigrationContext.configure(conn), Base.metadata)
+
+    assert diff == []

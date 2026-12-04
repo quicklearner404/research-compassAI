@@ -3,6 +3,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from backend.api.projects import router as project_router
 from backend.api.search import router as search_router
 from backend.api.sessions import router as session_router
 from backend.core.security import BodySizeLimitMiddleware, SecurityHeadersMiddleware
@@ -49,6 +50,7 @@ app.add_middleware(
 
 app.include_router(session_router)
 app.include_router(search_router)
+app.include_router(project_router)
 
 
 @app.get("/")
