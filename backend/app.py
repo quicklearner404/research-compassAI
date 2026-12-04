@@ -4,8 +4,16 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from backend.api.sessions import router as session_router
+from backend.core.security import BodySizeLimitMiddleware, SecurityHeadersMiddleware
 from backend.database import run_migrations
-from config import APP_NAME, CORS_ORIGINS, VERSION
+from config import (
+    APP_ENV,
+    APP_NAME,
+    CORS_ORIGINS,
+    ENABLE_API_DOCS,
+    MAX_REQUEST_BYTES,
+    VERSION,
+)
 
 
 @asynccontextmanager
@@ -18,14 +26,22 @@ app = FastAPI(
     title=f"{APP_NAME} API",
     version=VERSION,
     lifespan=lifespan,
+    docs_url="/docs" if ENABLE_API_DOCS else None,
+    redoc_url=None,
+    openapi_url="/openapi.json" if ENABLE_API_DOCS else None,
 )
 
+# Middleware runs outermost-last: CORS sees every response, including the
+# early 413 from the body size limit.
+app.add_middleware(BodySizeLimitMiddleware, max_bytes=MAX_REQUEST_BYTES)
+app.add_middleware(SecurityHeadersMiddleware, hsts=APP_ENV == "production")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=CORS_ORIGINS,
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_credentials=False,  # auth is a bearer token, never a cookie
+    allow_methods=["GET", "POST", "PATCH", "DELETE"],
+    allow_headers=["Authorization", "Content-Type"],
+    max_age=600,
 )
 
 app.include_router(session_router)

@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from backend.core.auth import CurrentUser, get_current_user
+from backend.core.security import RateLimiter, rate_limit
 from backend.dependencies import get_db
 from backend.schemas.chat import ChatRequest, ChatResponse
 from backend.schemas.message import MessageResponse
@@ -11,6 +12,7 @@ from backend.schemas.session import SessionCreate, SessionResponse
 from backend.services.chat_service import ChatService
 from backend.services.message_service import MessageService
 from backend.services.session_service import SessionService
+from config import CHAT_RATE_LIMIT_PER_MINUTE
 
 logger = logging.getLogger(__name__)
 
@@ -25,6 +27,8 @@ router = APIRouter(
 session_service = SessionService()
 message_service = MessageService()
 chat_service = ChatService()
+
+chat_limiter = RateLimiter(limit=CHAT_RATE_LIMIT_PER_MINUTE, window=60)
 
 SESSION_NOT_FOUND = HTTPException(status_code=404, detail="Session not found")
 
@@ -70,7 +74,11 @@ def get_messages(
         raise SESSION_NOT_FOUND from None
 
 
-@router.post("/{session_id}/chat", response_model=ChatResponse)
+@router.post(
+    "/{session_id}/chat",
+    response_model=ChatResponse,
+    dependencies=[Depends(rate_limit(chat_limiter, "chat"))],
+)
 def chat(
     session_id: int,
     request: ChatRequest,

@@ -1,8 +1,8 @@
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class SessionCreate(BaseModel):
-    title: str
+    title: str = Field(min_length=1, max_length=200)
 
 
 class SessionResponse(BaseModel):
