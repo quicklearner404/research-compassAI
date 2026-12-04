@@ -17,5 +17,6 @@ huggingface_hub==1.23.0
 
 # Research tools
 arxiv==4.0.0
+defusedxml==0.7.1
 PyGithub==2.9.1
 duckduckgo_search==8.1.1
