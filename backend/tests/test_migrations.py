@@ -1,0 +1,39 @@
+from sqlalchemy import create_engine, inspect, text
+
+from backend import database
+
+
+def _use_database(monkeypatch, tmp_path):
+    engine = create_engine(f"sqlite:///{tmp_path / 'm.db'}")
+    monkeypatch.setattr(database, "engine", engine)
+    # env.py imports the engine from backend.database at run time.
+    return engine
+
+
+def test_migrations_create_schema_on_empty_database(monkeypatch, tmp_path):
+    engine = _use_database(monkeypatch, tmp_path)
+
+    database.run_migrations()
+
+    tables = set(inspect(engine).get_table_names())
+    assert {"sessions", "messages", "alembic_version"} <= tables
+
+
+def test_legacy_database_is_stamped_and_keeps_its_data(monkeypatch, tmp_path):
+    engine = _use_database(monkeypatch, tmp_path)
+    with engine.begin() as conn:
+        conn.execute(text("CREATE TABLE sessions (id INTEGER PRIMARY KEY, title VARCHAR NOT NULL, created_at DATETIME, updated_at DATETIME)"))
+        conn.execute(text("CREATE TABLE messages (id INTEGER PRIMARY KEY, session_id INTEGER NOT NULL, role VARCHAR NOT NULL, content VARCHAR NOT NULL, created_at DATETIME)"))
+        conn.execute(text("INSERT INTO sessions (title) VALUES ('old work')"))
+
+    database.run_migrations()
+
+    with engine.connect() as conn:
+        assert conn.execute(text("SELECT title FROM sessions")).scalar() == "old work"
+
+
+def test_migrations_are_idempotent(monkeypatch, tmp_path):
+    _use_database(monkeypatch, tmp_path)
+
+    database.run_migrations()
+    database.run_migrations()
