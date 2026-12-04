@@ -12,6 +12,8 @@ MAX_AUTHORS = 25
 _DOI_PREFIX_RE = re.compile(r"^(?:https?://(?:dx\.)?doi\.org/|doi:)", re.IGNORECASE)
 _ARXIV_VERSION_RE = re.compile(r"v\d+$")
 _WS_RE = re.compile(r"\s+")
+# arXiv registers DOIs for its papers: 10.48550/arXiv.2005.11401
+_ARXIV_DOI_RE = re.compile(r"^10\.48550/arxiv\.(.+)$")
 
 
 def clean_text(value: str | None, max_chars: int) -> str:
@@ -84,12 +86,15 @@ class Paper(BaseModel):
         if not title:
             return None
         names = [clean_text(a, 120) for a in (authors or [])]
+        doi = normalize_doi(doi)
+        if doi and not arxiv_id and (match := _ARXIV_DOI_RE.match(doi)):
+            arxiv_id = match.group(1)
         return cls(
             title=title,
             abstract=clean_text(abstract, MAX_ABSTRACT_CHARS),
             authors=[n for n in names if n][:MAX_AUTHORS],
             venue=clean_text(venue, 200) or None,
-            doi=normalize_doi(doi),
+            doi=doi,
             arxiv_id=normalize_arxiv_id(arxiv_id),
             **fields,
         )
