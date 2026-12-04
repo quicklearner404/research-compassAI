@@ -1,3 +1,5 @@
+import re
+
 from fastapi import APIRouter, Depends, HTTPException, Path, Response, status
 from sqlalchemy.orm import Session
 
@@ -11,6 +13,7 @@ from backend.repositories.library_repository import (
     LibraryFullError,
     LibraryRepository,
 )
+from backend.research.bibtex import to_bibtex
 from backend.schemas.library import LibraryPaperResponse, NotesUpdate, PaperIn
 
 router = APIRouter(
@@ -72,3 +75,21 @@ def update_notes(
 def remove_paper(row: LibraryPaper = Depends(get_library_paper), db: Session = Depends(get_db)):
     library.remove(db, row)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+export_router = APIRouter(
+    prefix="/projects/{project_id}/export",
+    tags=["Library"],
+    dependencies=[Depends(get_current_user)],
+)
+
+
+@export_router.get("/bibtex", response_class=Response)
+def export_bibtex(project: Project = Depends(get_owned_project), db: Session = Depends(get_db)):
+    papers = sorted(library.list(db, project), key=lambda p: (p.year or 0, p.title))
+    filename = re.sub(r"[^A-Za-z0-9_-]+", "-", project.title).strip("-")[:60] or "references"
+    return Response(
+        content=to_bibtex(papers),
+        media_type="application/x-bibtex; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{filename}.bib"'},
+    )

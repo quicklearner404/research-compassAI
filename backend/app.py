@@ -3,6 +3,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from backend.api.library import export_router
 from backend.api.library import router as library_router
 from backend.api.projects import router as project_router
 from backend.api.search import router as search_router
@@ -53,6 +54,7 @@ app.include_router(session_router)
 app.include_router(search_router)
 app.include_router(project_router)
 app.include_router(library_router)
+app.include_router(export_router)
 
 
 @app.get("/")
