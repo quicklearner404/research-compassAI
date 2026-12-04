@@ -72,6 +72,9 @@ MAX_REQUEST_BYTES = int(os.getenv("MAX_REQUEST_BYTES", str(64 * 1024)))
 # LLM-backed requests each user may make per minute.
 CHAT_RATE_LIMIT_PER_MINUTE = int(os.getenv("CHAT_RATE_LIMIT_PER_MINUTE", "10"))
 
+# Literature searches each user may run per minute.
+SEARCH_RATE_LIMIT_PER_MINUTE = int(os.getenv("SEARCH_RATE_LIMIT_PER_MINUTE", "30"))
+
 # Interactive API docs (/docs). Off in production unless asked for.
 ENABLE_API_DOCS = _env_bool("ENABLE_API_DOCS", APP_ENV != "production")
 

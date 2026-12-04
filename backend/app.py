@@ -3,9 +3,11 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from backend.api.search import router as search_router
 from backend.api.sessions import router as session_router
 from backend.core.security import BodySizeLimitMiddleware, SecurityHeadersMiddleware
 from backend.database import run_migrations
+from backend.research.service import close_paper_search
 from config import (
     APP_ENV,
     APP_NAME,
@@ -20,6 +22,7 @@ from config import (
 async def lifespan(_app: FastAPI):
     run_migrations()
     yield
+    await close_paper_search()
 
 
 app = FastAPI(
@@ -45,6 +48,7 @@ app.add_middleware(
 )
 
 app.include_router(session_router)
+app.include_router(search_router)
 
 
 @app.get("/")

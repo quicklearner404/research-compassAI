@@ -33,11 +33,13 @@ def test_verifier():
 def client(test_verifier):
     from fastapi.testclient import TestClient
 
+    from backend.api.search import search_limiter
     from backend.api.sessions import chat_limiter
     from backend.app import app
     from backend.core.auth import get_token_verifier
 
     chat_limiter.reset()
+    search_limiter.reset()
     app.dependency_overrides[get_token_verifier] = lambda: test_verifier
     with TestClient(app) as test_client:
         yield test_client
