@@ -5,9 +5,17 @@ on:
     branches: [main]
   pull_request:
 
+# Least privilege: CI only needs to read the code.
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   backend:
-    name: Backend tests (Python ${{ matrix.python-version }})
+    name: Backend (Python ${{ matrix.python-version }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -23,12 +31,26 @@ jobs:
             requirements.txt
             requirements-dev.txt
       - run: pip install -r requirements-dev.txt
+      - name: Lint (ruff, including bandit security rules)
+        run: ruff check .
       - run: pytest
       - name: Offline evals (fail on regression)
         run: python -m evals.run_evals --check
 
+  backend-audit:
+    name: Python dependency audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install pip-audit==2.10.1
+      - name: Check pinned dependencies for known vulnerabilities
+        run: pip-audit -r requirements.lock
+
   frontend:
-    name: Frontend lint, test, build
+    name: Frontend lint, test, audit, build
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -43,4 +65,6 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm test
+      - name: Audit dependencies
+        run: npm audit --audit-level=moderate
       - run: npm run build
