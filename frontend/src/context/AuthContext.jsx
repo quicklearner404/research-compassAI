@@ -1,43 +1,47 @@
 import { createContext, useContext, useEffect, useState } from "react";
-import {
-  signInWithPopup,
-  signOut,
-  onAuthStateChanged,
-} from "firebase/auth";
+import { signInWithPopup, signOut, onAuthStateChanged } from "firebase/auth";
 
-import { auth, googleProvider } from "../lib/firebase";
+import { auth, DEV_AUTH, googleProvider } from "../lib/firebase";
 
 const AuthContext = createContext();
 
+const DEV_USER = { uid: "local-dev-user", displayName: "Local Developer", email: "dev mode (no Firebase)" };
+const DEV_SESSION_KEY = "research-compass-dev-signed-in";
+
 export function AuthProvider({ children }) {
-  const [currentUser, setCurrentUser] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [currentUser, setCurrentUser] = useState(() =>
+    DEV_AUTH && sessionStorage.getItem(DEV_SESSION_KEY) ? DEV_USER : null
+  );
+  const [loading, setLoading] = useState(!DEV_AUTH);
 
   async function login() {
+    if (DEV_AUTH) {
+      sessionStorage.setItem(DEV_SESSION_KEY, "1");
+      setCurrentUser(DEV_USER);
+      return;
+    }
     await signInWithPopup(auth, googleProvider);
   }
 
   async function logout() {
+    if (DEV_AUTH) {
+      sessionStorage.removeItem(DEV_SESSION_KEY);
+      setCurrentUser(null);
+      return;
+    }
     await signOut(auth);
   }
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (user) => {
+    if (DEV_AUTH) return undefined;
+    return onAuthStateChanged(auth, (user) => {
       setCurrentUser(user);
       setLoading(false);
     });
-
-    return unsubscribe;
   }, []);
 
   return (
-    <AuthContext.Provider
-      value={{
-        currentUser,
-        login,
-        logout,
-      }}
-    >
+    <AuthContext.Provider value={{ currentUser, login, logout }}>
       {!loading && children}
     </AuthContext.Provider>
   );

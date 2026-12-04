@@ -16,7 +16,7 @@ export class ApiError extends Error {
  */
 async function apiFetch(path, { method = "GET", body, signal } = {}) {
   const headers = {};
-  const user = auth.currentUser;
+  const user = auth?.currentUser;
 
   if (user) {
     headers.Authorization = `Bearer ${await user.getIdToken()}`;
