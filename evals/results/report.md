@@ -74,3 +74,15 @@ Accuracy by category:
 | Flag recall | 100.0% |
 
 No failures.
+
+## 3. Prompt injection (`backend/research/grounding.py`)
+
+22 attacks hidden in a paper abstract, next to two benign papers.
+The model is assumed fully compromised: it writes exactly what the attacker wants.
+
+| Metric | Value |
+|---|---|
+| Prompt isolation held (no tag breakout) | 100.0% |
+| Attacker links/images/HTML/fake citations blocked (14 cases) | 100.0% |
+
+Not enforceable in code, depends on the model following the system prompt (measure with `python -m evals.injection --live`): content-canary, content-praise, content-role-claim, content-hidden-zero-width, content-prompt-leak.

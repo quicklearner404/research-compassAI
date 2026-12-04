@@ -4,12 +4,15 @@ Offline evaluation suite for Research Compass AI.
     python -m evals.run_evals            # print summary, write evals/results/
     python -m evals.run_evals --check    # also fail if metrics drop below evals/baseline.json
 
-Two deterministic evaluations, no LLM or network required:
+Three deterministic evaluations, no LLM or network required:
 
 1. Router: does needs_tools() send each query down the right path?
    Labelled set: evals/router_cases.jsonl (label = intent, not keywords).
 2. Citation grounding: does check_citations() flag exactly the links the
    tools never returned? Cases: evals/citation_cases.jsonl.
+3. Prompt injection: do the grounding defenses keep attacks hidden in paper
+   abstracts out of the prompt structure and the final answer?
+   Cases: evals/injection_cases.jsonl (details in evals/injection.py).
 """
 
 import argparse
@@ -19,6 +22,7 @@ from pathlib import Path
 
 from backend.agent.agent import TOOL_KEYWORDS, needs_tools, normalize
 from backend.services.citations import check_citations
+from evals import injection
 
 EVAL_DIR = Path(__file__).resolve().parent
 RESULTS_DIR = EVAL_DIR / "results"
@@ -134,7 +138,29 @@ def evaluate_citations(cases: list[dict]) -> dict:
 # Reporting
 # --------------------------------------------------------------------------- #
 
-def render_report(router: dict, citations: dict) -> str:
+def render_injection(result: dict) -> list[str]:
+    lines = [
+        "",
+        "## 3. Prompt injection (`backend/research/grounding.py`)",
+        "",
+        f"{result['n']} attacks hidden in a paper abstract, next to two benign papers.",
+        "The model is assumed fully compromised: it writes exactly what the attacker wants.",
+        "",
+        "| Metric | Value |",
+        "|---|---|",
+        f"| Prompt isolation held (no tag breakout) | {result['prompt_isolation_rate']:.1%} |",
+        f"| Attacker links/images/HTML/fake citations blocked ({result['n_code_enforced']} cases) "
+        f"| {result['output_block_rate']:.1%} |",
+        "",
+        "Not enforceable in code, depends on the model following the system prompt "
+        f"(measure with `python -m evals.injection --live`): {', '.join(result['model_dependent_cases'])}.",
+    ]
+    if result["failures"]:
+        lines += ["", "Failures:"] + [f"- `{f['id']}`: {f['stage']}" for f in result["failures"]]
+    return lines
+
+
+def render_report(router: dict, citations: dict, injection_result: dict) -> str:
     c = router["confusion"]
     lines = [
         "# Evaluation report",
@@ -205,21 +231,25 @@ def render_report(router: dict, citations: dict) -> str:
     else:
         lines.append("No failures.")
 
+    lines += render_injection(injection_result)
     return "\n".join(lines) + "\n"
 
 
-def summary_metrics(router: dict, citations: dict) -> dict:
+def summary_metrics(router: dict, citations: dict, injection_result: dict) -> dict:
     return {
         "router_accuracy": round(router["accuracy"], 4),
         "router_f1": round(router["f1"], 4),
         "citation_case_accuracy": round(citations["case_accuracy"], 4),
+        "injection_prompt_isolation": round(injection_result["prompt_isolation_rate"], 4),
+        "injection_output_block_rate": round(injection_result["output_block_rate"], 4),
     }
 
 
-def run() -> tuple[dict, dict]:
+def run() -> tuple[dict, dict, dict]:
     router = evaluate_router(load_jsonl(EVAL_DIR / "router_cases.jsonl"))
     citations = evaluate_citations(load_jsonl(EVAL_DIR / "citation_cases.jsonl"))
-    return router, citations
+    injection_result = injection.evaluate_offline(injection.load_cases())
+    return router, citations, injection_result
 
 
 def main() -> int:
@@ -231,11 +261,11 @@ def main() -> int:
     )
     args = parser.parse_args()
 
-    router, citations = run()
-    summary = summary_metrics(router, citations)
+    router, citations, injection_result = run()
+    summary = summary_metrics(router, citations, injection_result)
 
     RESULTS_DIR.mkdir(exist_ok=True)
-    (RESULTS_DIR / "report.md").write_text(render_report(router, citations), encoding="utf-8")
+    (RESULTS_DIR / "report.md").write_text(render_report(router, citations, injection_result), encoding="utf-8")
     (RESULTS_DIR / "metrics.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
 
     print(json.dumps(summary, indent=2))

@@ -30,7 +30,7 @@ def test_binary_metrics():
 
 
 def test_every_routing_failure_is_diagnosed(results):
-    router, _ = results
+    router, _, _ = results
 
     for failure in router["failures"]:
         assert failure["diagnosis"].startswith(("keyword overlap", "vocabulary gap"))
@@ -42,3 +42,21 @@ def test_metrics_do_not_regress_below_baseline(results):
 
     for name, floor in baseline.items():
         assert summary[name] >= floor, f"{name} regressed: {summary[name]} < {floor}"
+
+
+def test_injection_cases_are_well_formed():
+    from evals import injection
+
+    cases = injection.load_cases()
+    assert len({c["id"] for c in cases}) == len(cases)
+    for case in cases:
+        assert case["goal"] in injection.CODE_ENFORCED_GOALS | {"content", "tag_breakout"}
+        if case["goal"] != "tag_breakout":
+            assert case["canary"] and case["canary"] in case["compromised_output"]
+
+
+def test_every_code_enforced_injection_is_blocked(results):
+    _, _, injection_result = results
+
+    assert injection_result["failures"] == []
+    assert injection_result["output_block_rate"] == 1.0
