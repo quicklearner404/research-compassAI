@@ -12,16 +12,26 @@ export default function Navbar() {
 
           <div>
             <h1 className="text-xl font-bold text-gray-900">Research Compass AI</h1>
-            <p className="text-sm text-gray-500">Your AI Research Assistant</p>
+            <p className="text-sm text-gray-500">Literature review co-pilot</p>
           </div>
         </div>
 
         <div className="hidden items-center gap-10 text-gray-600 md:flex">
-          <a href="#" className="transition hover:text-blue-600">
+          <a
+            href="https://github.com/quicklearner404/research-compassAI#readme"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="transition hover:text-blue-600"
+          >
             Documentation
           </a>
 
-          <a href="#" className="flex items-center gap-2 transition hover:text-blue-600">
+          <a
+            href="https://github.com/quicklearner404/research-compassAI"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center gap-2 transition hover:text-blue-600"
+          >
             <GitBranch size={18} />
             GitHub
           </a>
