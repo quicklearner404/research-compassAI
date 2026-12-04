@@ -12,10 +12,34 @@ _tmp_dir = tempfile.mkdtemp(prefix="research-compass-tests-")
 os.environ["DATABASE_URL"] = f"sqlite:///{os.path.join(_tmp_dir, 'test.db')}"
 os.environ["USE_MOCK_LLM"] = "true"
 os.environ.setdefault("LLM_PROVIDER", "huggingface")
+os.environ["APP_ENV"] = "test"
+os.environ["AUTH_MODE"] = "firebase"
+os.environ["FIREBASE_PROJECT_ID"] = "test-project"
 
 from types import SimpleNamespace  # noqa: E402
 
 import pytest  # noqa: E402
+
+from backend.core.auth import FirebaseTokenVerifier  # noqa: E402
+from backend.tests.auth_helpers import TEST_PROJECT, StaticJWKS  # noqa: E402
+
+
+@pytest.fixture
+def test_verifier():
+    return FirebaseTokenVerifier(TEST_PROJECT, jwks_client=StaticJWKS())
+
+
+@pytest.fixture
+def client(test_verifier):
+    from fastapi.testclient import TestClient
+
+    from backend.app import app
+    from backend.core.auth import get_token_verifier
+
+    app.dependency_overrides[get_token_verifier] = lambda: test_verifier
+    with TestClient(app) as test_client:
+        yield test_client
+    app.dependency_overrides.clear()
 
 
 @pytest.fixture

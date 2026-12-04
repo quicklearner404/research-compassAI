@@ -2,11 +2,6 @@ from pydantic import BaseModel, ConfigDict
 from datetime import datetime
 
 
-class MessageCreate(BaseModel):
-    role: str
-    content: str
-
-
 class MessageResponse(BaseModel):
     id: int
     session_id: int

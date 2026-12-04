@@ -24,11 +24,13 @@ class ChatService:
         session_id: int,
         query: str,
         db: Session,
+        user_id: str,
     ) -> ChatResponse:
 
         session = self.sessions.get(
             db=db,
             session_id=session_id,
+            user_id=user_id,
         )
 
         if session is None:
@@ -51,6 +53,7 @@ class ChatService:
         self.messages.create(
             db=db,
             session_id=session_id,
+            user_id=user_id,
             role="user",
             content=query,
         )
@@ -59,6 +62,7 @@ class ChatService:
         previous_messages = self.messages.get_by_session(
             db=db,
             session_id=session_id,
+            user_id=user_id,
         )
 
         # Build prompt
@@ -75,6 +79,7 @@ class ChatService:
         self.messages.create(
             db=db,
             session_id=session_id,
+            user_id=user_id,
             role="assistant",
             content=answer,
         )

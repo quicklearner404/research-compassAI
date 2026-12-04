@@ -11,6 +11,21 @@ def _env_bool(name: str, default: bool = False) -> bool:
     return os.getenv(name, str(default)).strip().lower() in {"1", "true", "yes", "on"}
 
 
+# ========= Environment =========
+# development | test | production
+APP_ENV = os.getenv("APP_ENV", "development").strip().lower()
+
+# ========= Auth =========
+# firebase: every API request must carry a valid Firebase ID token.
+# dev: requests run as a single local user. Refused when APP_ENV=production.
+AUTH_MODE = os.getenv("AUTH_MODE", "firebase").strip().lower()
+FIREBASE_PROJECT_ID = os.getenv("FIREBASE_PROJECT_ID", "")
+
+if AUTH_MODE not in {"firebase", "dev"}:
+    raise ValueError(f"AUTH_MODE must be 'firebase' or 'dev', got {AUTH_MODE!r}")
+if AUTH_MODE == "dev" and APP_ENV == "production":
+    raise ValueError("AUTH_MODE=dev is not allowed when APP_ENV=production")
+
 # ========= LLM =========
 # One of: huggingface | groq | ollama
 LLM_PROVIDER = os.getenv("LLM_PROVIDER", "huggingface")

@@ -1,5 +1,6 @@
 from sqlalchemy.orm import Session
 
+from backend.models.message import Message
 from backend.repositories.message_repository import MessageRepository
 from backend.repositories.session_repository import SessionRepository
 
@@ -14,16 +15,11 @@ class MessageService:
         self,
         db: Session,
         session_id: int,
+        user_id: str,
         role: str,
         content: str,
-    ):
-
-        session = self.sessions.get(
-            db=db,
-            session_id=session_id,
-        )
-
-        if session is None:
+    ) -> Message:
+        if self.sessions.get(db=db, session_id=session_id, user_id=user_id) is None:
             raise ValueError("Session not found")
 
         return self.messages.create(
@@ -33,21 +29,8 @@ class MessageService:
             content=content,
         )
 
-    def get_by_session(
-        self,
-        db: Session,
-        session_id: int,
-    ):
-
-        session = self.sessions.get(
-            db=db,
-            session_id=session_id,
-        )
-
-        if session is None:
+    def get_by_session(self, db: Session, session_id: int, user_id: str) -> list[Message]:
+        if self.sessions.get(db=db, session_id=session_id, user_id=user_id) is None:
             raise ValueError("Session not found")
 
-        return self.messages.get_by_session(
-            db=db,
-            session_id=session_id,
-        )
+        return self.messages.get_by_session(db=db, session_id=session_id)
